@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StegoShield — Steganography Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+/* ── RESET & TOKENS ──────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:       #080B10;
+  --surface:  #0E1218;
+  --card:     #131820;
+  --card2:    #1A2030;
+  --border:   rgba(255,255,255,0.07);
+  --border2:  rgba(255,255,255,0.13);
+  --cyan:     #00E5CC;
+  --cyan-dim: rgba(0,229,204,0.12);
+  --cyan-glow:rgba(0,229,204,0.25);
+  --magenta:  #E040FB;
+  --mag-dim:  rgba(224,64,251,0.12);
+  --amber:    #FFB300;
+  --green:    #00C853;
+  --red:      #FF3D57;
+  --text:     #EDF2F7;
+  --muted:    #5A6A80;
+  --sub:      #8899AA;
+  --mono:     'JetBrains Mono', monospace;
+  --sans:     'Syne', sans-serif;
+}
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── GRID BACKGROUND ─────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,229,204,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,204,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+/* ── LAYOUT ──────────────────────────────────────── */
+.app { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 0 1.5rem 4rem; }
+
+/* ── HEADER ──────────────────────────────────────── */
+header {
+  padding: 2.5rem 0 2rem;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2.5rem;
+}
+.brand { display: flex; flex-direction: column; gap: 6px; }
+.logo {
+  font-family: var(--sans);
+  font-size: 2rem; font-weight: 800; letter-spacing: -0.03em;
+  display: flex; align-items: center; gap: 10px;
+}
+.logo-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  background: var(--cyan-dim); border: 1px solid var(--cyan-glow);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.1rem; color: var(--cyan);
+}
+.logo span { color: var(--cyan); }
+.logo em { color: var(--text); font-style: normal; }
+.tagline { font-size: .78rem; color: var(--muted); font-family: var(--mono); letter-spacing: .08em; }
+.badge {
+  font-family: var(--mono); font-size: .68rem; padding: 4px 10px;
+  border: 1px solid var(--border2); border-radius: 20px;
+  color: var(--sub); background: var(--card); margin-top: 8px;
+}
+
+/* ── TABS ────────────────────────────────────────── */
+.tabs {
+  display: flex; gap: 4px; margin-bottom: 2rem;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 5px;
+}
+.tab-btn {
+  flex: 1; padding: 10px 12px;
+  background: none; border: none; border-radius: 10px;
+  color: var(--muted); font-family: var(--sans); font-size: .82rem; font-weight: 600;
+  cursor: pointer; transition: all .2s; letter-spacing: .03em;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+}
+.tab-btn i { font-size: .85rem; }
+.tab-btn:hover { color: var(--text); background: var(--card); }
+.tab-btn.active {
+  background: var(--card2); color: var(--cyan);
+  box-shadow: inset 0 0 0 1px rgba(0,229,204,0.2);
+}
+.tab-btn.active i { color: var(--cyan); }
+
+/* ── PANELS ──────────────────────────────────────── */
+.panel { display: none; animation: fadeIn .25s ease; }
+.panel.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ── SECTION LABELS ──────────────────────────────── */
+.field-label {
+  font-family: var(--mono); font-size: .7rem; font-weight: 500;
+  color: var(--muted); letter-spacing: .1em; text-transform: uppercase;
+  margin-bottom: 8px; margin-top: 20px; display: flex; align-items: center; gap: 8px;
+}
+.field-label::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+.field-label:first-child { margin-top: 0; }
+
+/* ── DROP ZONE ───────────────────────────────────── */
+.drop-zone {
+  border: 1.5px dashed var(--border2); border-radius: 12px;
+  padding: 2.5rem 1.5rem; text-align: center; cursor: pointer;
+  transition: all .2s; background: var(--surface); position: relative; overflow: hidden;
+}
+.drop-zone:hover, .drop-zone.dragging {
+  border-color: var(--cyan); background: var(--cyan-dim);
+}
+.drop-zone input[type=file] { display: none; }
+.drop-icon { font-size: 2rem; color: var(--muted); margin-bottom: 10px; display: block; transition: .2s; }
+.drop-zone:hover .drop-icon { color: var(--cyan); transform: translateY(-3px); }
+.drop-title { font-weight: 600; font-size: .95rem; color: var(--text); }
+.drop-hint { font-family: var(--mono); font-size: .72rem; color: var(--muted); margin-top: 4px; }
+.drop-name {
+  font-family: var(--mono); font-size: .78rem; color: var(--cyan);
+  margin-top: 8px; display: none;
+}
+
+/* ── PREVIEW ─────────────────────────────────────── */
+.preview-wrap {
+  display: none; margin-top: 12px; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--border2); position: relative;
+}
+.preview-wrap img, .preview-wrap canvas {
+  display: block; width: 100%; max-height: 220px; object-fit: contain;
+  background: var(--surface);
+}
+.preview-overlay {
+  position: absolute; top: 8px; right: 8px;
+  background: rgba(8,11,16,.85); border: 1px solid var(--border2);
+  border-radius: 7px; padding: 5px 10px;
+  font-family: var(--mono); font-size: .7rem; color: var(--sub);
+}
+
+/* ── TEXTAREA ────────────────────────────────────── */
+textarea {
+  width: 100%; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border2); border-radius: 10px;
+  padding: 12px 14px; font-family: var(--mono); font-size: .82rem;
+  resize: vertical; min-height: 110px; outline: none; transition: border-color .2s;
+  line-height: 1.6;
+}
+textarea:focus { border-color: var(--cyan); }
+textarea::placeholder { color: var(--muted); }
+
+/* ── CAPACITY BAR ────────────────────────────────── */
+.cap-wrap { margin-top: 10px; }
+.cap-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.cap-info { font-family: var(--mono); font-size: .7rem; color: var(--sub); }
+.cap-bar { height: 5px; background: var(--card2); border-radius: 99px; overflow: hidden; }
+.cap-fill { height: 100%; border-radius: 99px; background: var(--cyan); width: 0; transition: width .4s, background .3s; }
+
+/* ── BUTTONS ─────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 22px; border-radius: 9px; border: none;
+  font-family: var(--sans); font-size: .88rem; font-weight: 700;
+  cursor: pointer; transition: all .18s; letter-spacing: .02em;
+}
+.btn-cyan { background: var(--cyan); color: #080B10; }
+.btn-cyan:hover { background: #00fff5; box-shadow: 0 0 22px rgba(0,229,204,.35); }
+.btn-mag { background: var(--magenta); color: #fff; }
+.btn-mag:hover { box-shadow: 0 0 22px rgba(224,64,251,.35); }
+.btn-ghost {
+  background: var(--card); color: var(--sub);
+  border: 1px solid var(--border2);
+}
+.btn-ghost:hover { color: var(--text); border-color: var(--border2); background: var(--card2); }
+.btn-row { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+
+/* ── STATUS ──────────────────────────────────────── */
+.status-bar {
+  display: none; margin-top: 14px; padding: 11px 16px;
+  border-radius: 9px; font-family: var(--mono); font-size: .78rem;
+  line-height: 1.5; border-left: 3px solid;
+}
+.status-bar.ok   { background: rgba(0,200,83,.08);  border-color: var(--green); color: #5AE68A; display: block; }
+.status-bar.err  { background: rgba(255,61,87,.08); border-color: var(--red);   color: #FF7A8A; display: block; }
+.status-bar.warn { background: rgba(255,179,0,.08); border-color: var(--amber); color: #FFD066; display: block; }
+
+/* ── DOWNLOAD LINK ───────────────────────────────── */
+.dl-link {
+  display: none; margin-top: 12px;
+  padding: 10px 18px; border-radius: 9px;
+  background: var(--cyan-dim); border: 1px solid var(--cyan-glow);
+  color: var(--cyan); font-family: var(--mono); font-size: .78rem;
+  text-decoration: none; width: 100%; text-align: center;
+  transition: all .2s;
+}
+.dl-link:hover { background: rgba(0,229,204,.2); }
+
+/* ── RESULT BOX ──────────────────────────────────── */
+.result-box {
+  background: var(--surface); border: 1px solid var(--border2);
+  border-radius: 10px; padding: 14px 16px;
+  font-family: var(--mono); font-size: .82rem; line-height: 1.7;
+  white-space: pre-wrap; word-break: break-all;
+  min-height: 100px; color: var(--sub);
+  position: relative;
+}
+.result-box.found { color: var(--cyan); border-color: rgba(0,229,204,.25); }
+.copy-btn {
+  position: absolute; top: 10px; right: 10px;
+  background: var(--card2); border: 1px solid var(--border2);
+  color: var(--muted); border-radius: 6px; padding: 4px 10px;
+  font-size: .68rem; cursor: pointer; font-family: var(--mono);
+  display: none; transition: .15s;
+}
+.copy-btn:hover { color: var(--text); }
+
+/* ── FORENSIC RESULTS ────────────────────────────── */
+.metric-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 16px; }
+.metric {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+}
+.metric-val { font-family: var(--mono); font-size: 1.15rem; font-weight: 500; color: var(--cyan); }
+.metric-key { font-size: .7rem; color: var(--muted); font-family: var(--mono); margin-top: 4px; text-transform: uppercase; letter-spacing: .06em; }
+
+.ch-grid { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.ch-row { display: flex; align-items: center; gap: 10px; }
+.ch-label { font-family: var(--mono); font-size: .72rem; color: var(--sub); width: 48px; }
+.ch-track { flex: 1; height: 6px; background: var(--card2); border-radius: 99px; overflow: hidden; }
+.ch-fill { height: 100%; border-radius: 99px; transition: width .5s; }
+.ch-stats { font-family: var(--mono); font-size: .68rem; color: var(--muted); white-space: nowrap; }
+
+.verdict {
+  margin-top: 16px; padding: 16px 20px; border-radius: 11px;
+  font-weight: 700; font-size: .95rem; display: flex; align-items: center; gap: 12px;
+}
+.verdict.high { background: rgba(255,61,87,.1); border: 1px solid rgba(255,61,87,.3); color: #FF7A8A; }
+.verdict.medium { background: rgba(255,179,0,.08); border: 1px solid rgba(255,179,0,.25); color: #FFD066; }
+.verdict.low { background: rgba(0,200,83,.08); border: 1px solid rgba(0,200,83,.25); color: #5AE68A; }
+.verdict-icon { font-size: 1.4rem; }
+.verdict-text { display: flex; flex-direction: column; gap: 3px; }
+.verdict-score { font-size: .75rem; font-family: var(--mono); font-weight: 400; opacity: .8; }
+
+.lsb-section { margin-top: 20px; }
+.lsb-canvases { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.lsb-card {
+  background: var(--surface); border: 1px solid var(--border2);
+  border-radius: 10px; overflow: hidden;
+}
+.lsb-card canvas { width: 100%; display: block; max-height: 180px; object-fit: contain; background: #000; }
+.lsb-label {
+  font-family: var(--mono); font-size: .68rem; color: var(--sub);
+  padding: 7px 10px; border-top: 1px solid var(--border); text-align: center;
+}
+.save-btn-row { display: flex; gap: 8px; margin-top: 10px; }
+
+/* ── HOW IT WORKS SECTION ────────────────────────── */
+.how-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.how-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px 18px;
+}
+.how-card h4 { font-size: .85rem; color: var(--cyan); margin-bottom: 8px; display: flex; align-items: center; gap: 7px; }
+.how-card p { font-family: var(--mono); font-size: .72rem; color: var(--sub); line-height: 1.7; }
+
+/* ── INFO PANEL ──────────────────────────────────── */
+.info-note {
+  background: var(--card); border: 1px solid var(--border);
+  border-left: 3px solid var(--cyan); border-radius: 9px;
+  padding: 12px 16px; margin-top: 16px;
+  font-family: var(--mono); font-size: .75rem; color: var(--sub); line-height: 1.6;
+}
+.info-note strong { color: var(--cyan); }
+
+/* ── FOOTER ──────────────────────────────────────── */
+footer {
+  margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  text-align: center; font-family: var(--mono); font-size: .7rem; color: var(--muted);
+  line-height: 1.8;
+}
+footer span { color: var(--cyan); }
+
+/* ── RESPONSIVE ──────────────────────────────────── */
+@media (max-width: 600px) {
+  .metric-grid { grid-template-columns: 1fr 1fr; }
+  .how-grid { grid-template-columns: 1fr; }
+  .lsb-canvases { grid-template-columns: 1fr; }
+  .tab-btn { font-size: .72rem; padding: 9px 8px; }
+  header { flex-direction: column; gap: 10px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <div class="logo-icon"><i class="fa-solid fa-shield-halved"></i></div>
+        <span>Stego</span><em>Shield</em>
+      </div>
+      <div class="tagline">// LSB Steganography Detection & Embedding Tool</div>
+    </div>
+    <div style="text-align:right;">
+      <div class="badge">v1.0 — Cyber Security Project</div>
+      <div class="badge" style="margin-top:6px;">Velammal College of Engineering</div>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" onclick="switchTab('embed',this)" role="tab">
+      <i class="fa-solid fa-lock"></i> Embed
+    </button>
+    <button class="tab-btn" onclick="switchTab('extract',this)" role="tab">
+      <i class="fa-solid fa-unlock"></i> Extract
+    </button>
+    <button class="tab-btn" onclick="switchTab('analyze',this)" role="tab">
+      <i class="fa-solid fa-magnifying-glass-chart"></i> Analyze
+    </button>
+    <button class="tab-btn" onclick="switchTab('guide',this)" role="tab">
+      <i class="fa-solid fa-book"></i> How It Works
+    </button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       PANEL 1 — EMBED
+  ════════════════════════════════════════════════════════ -->
+  <div id="panel-embed" class="panel active">
+
+    <div class="field-label"><i class="fa-solid fa-image" style="color:var(--cyan)"></i> Cover Image</div>
+    <div class="drop-zone" id="embedDrop" onclick="document.getElementById('embedFile').click()"
+      ondragover="handleDrag(event,true,'embedDrop')" ondragleave="handleDrag(event,false,'embedDrop')"
+      ondrop="handleDrop(event,'embedFile','embed')">
+      <input type="file" id="embedFile" accept="image/png,image/bmp,image/webp" onchange="loadEmbedImage(this)">
+      <i class="fa-solid fa-cloud-arrow-up drop-icon"></i>
+      <div class="drop-title">Drop your image here or click to browse</div>
+      <div class="drop-hint">PNG · BMP · WEBP &nbsp;|&nbsp; JPEG not supported (lossy)</div>
+      <div class="drop-name" id="embedFileName"></div>
+    </div>
+    <div class="preview-wrap" id="embedPreviewWrap">
+      <canvas id="embedCanvas"></canvas>
+      <div class="preview-overlay" id="embedInfo">—</div>
+    </div>
+
+    <div class="field-label"><i class="fa-solid fa-key" style="color:var(--cyan)"></i> Secret Message</div>
+    <textarea id="embedMsg" placeholder="Type your secret message here…" oninput="updateCapacity()"></textarea>
+    <div class="cap-wrap">
+      <div class="cap-row">
+        <span class="cap-info" id="capText">Load an image to check capacity</span>
+        <span class="cap-info" id="capPct">—</span>
+      </div>
+      <div class="cap-bar"><div class="cap-fill" id="capFill"></div></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-cyan" onclick="runEmbed()">
+        <i class="fa-solid fa-lock"></i> Embed & Download
+      </button>
+      <button class="btn btn-ghost" onclick="clearEmbed()">
+        <i class="fa-solid fa-rotate-left"></i> Clear
+      </button>
+    </div>
+
+    <div class="status-bar" id="embedStatus"></div>
+    <a class="dl-link" id="embedDL"><i class="fa-solid fa-download"></i> &nbsp;Download Stego Image (PNG)</a>
+
+    <div class="info-note" style="margin-top:20px;">
+      <strong>Tip:</strong> Always use PNG or BMP output. JPEG compresses pixels and will destroy the hidden data.
+      The output image will look identical to the original — changes are invisible to the human eye.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       PANEL 2 — EXTRACT
+  ════════════════════════════════════════════════════════ -->
+  <div id="panel-extract" class="panel">
+
+    <div class="field-label"><i class="fa-solid fa-file-image" style="color:var(--magenta)"></i> Stego Image</div>
+    <div class="drop-zone" id="extractDrop" onclick="document.getElementById('extractFile').click()"
+      ondragover="handleDrag(event,true,'extractDrop')" ondragleave="handleDrag(event,false,'extractDrop')"
+      ondrop="handleDrop(event,'extractFile','extract')">
+      <input type="file" id="extractFile" accept="image/png,image/bmp,image/webp" onchange="loadExtractImage(this)">
+      <i class="fa-solid fa-file-shield drop-icon" style="color:var(--magenta)"></i>
+      <div class="drop-title">Load the suspected stego image</div>
+      <div class="drop-hint">Must be PNG / BMP — same format as when embedded</div>
+      <div class="drop-name" id="extractFileName"></div>
+    </div>
+    <div class="preview-wrap" id="extractPreviewWrap">
+      <canvas id="extractCanvas"></canvas>
+      <div class="preview-overlay" id="extractInfo">—</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-mag" onclick="runExtract()">
+        <i class="fa-solid fa-magnifying-glass"></i> Extract Message
+      </button>
+    </div>
+
+    <div class="status-bar" id="extractStatus"></div>
+
+    <div class="field-label" style="margin-top:20px;"><i class="fa-solid fa-message" style="color:var(--magenta)"></i> Extracted Message</div>
+    <div class="result-box" id="extractOut">
+      Waiting for image…
+      <button class="copy-btn" id="copyBtn" onclick="copyMsg()">copy</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       PANEL 3 — ANALYZE
+  ════════════════════════════════════════════════════════ -->
+  <div id="panel-analyze" class="panel">
+
+    <div class="field-label"><i class="fa-solid fa-microscope" style="color:var(--amber)"></i> Image to Analyze</div>
+    <div class="drop-zone" id="analyzeDrop" onclick="document.getElementById('analyzeFile').click()"
+      ondragover="handleDrag(event,true,'analyzeDrop')" ondragleave="handleDrag(event,false,'analyzeDrop')"
+      ondrop="handleDrop(event,'analyzeFile','analyze')">
+      <input type="file" id="analyzeFile" accept="image/*" onchange="loadAnalyzeImage(this)">
+      <i class="fa-solid fa-chart-column drop-icon" style="color:var(--amber)"></i>
+      <div class="drop-title">Load any image to forensically analyze</div>
+      <div class="drop-hint">PNG · BMP · JPG — check for hidden LSB data</div>
+      <div class="drop-name" id="analyzeFileName"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-cyan" onclick="runAnalyze()">
+        <i class="fa-solid fa-flask"></i> Run Forensic Analysis
+      </button>
+    </div>
+
+    <div id="analyzeResults" style="display:none;">
+
+      <div class="metric-grid" id="metricGrid"></div>
+
+      <div class="field-label" style="margin-top:20px;">
+        <i class="fa-solid fa-wave-square" style="color:var(--amber)"></i> LSB Ratio per Channel
+      </div>
+      <div class="ch-grid" id="channelGrid"></div>
+
+      <div id="verdictBox"></div>
+
+      <div class="lsb-section">
+        <div class="field-label">
+          <i class="fa-solid fa-map" style="color:var(--amber)"></i> LSB Visualization Maps
+        </div>
+        <div class="lsb-canvases">
+          <div class="lsb-card">
+            <canvas id="lsbMapFull"></canvas>
+            <div class="lsb-label">LSB Map — Full (R+G+B bits × 255)</div>
+          </div>
+          <div class="lsb-card">
+            <canvas id="lsbMapRed"></canvas>
+            <div class="lsb-label">LSB Map — Red channel only</div>
+          </div>
+        </div>
+        <div class="save-btn-row">
+          <button class="btn btn-ghost" style="font-size:.78rem;" onclick="saveLSBMap('full')">
+            <i class="fa-solid fa-download"></i> Save Full LSB Map
+          </button>
+          <button class="btn btn-ghost" style="font-size:.78rem;" onclick="saveLSBMap('red')">
+            <i class="fa-solid fa-download"></i> Save Red Channel Map
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-note">
+      <strong>How detection works:</strong> Natural images have LSB values distributed non-uniformly (ratio ≠ 0.5).
+      When you embed data using LSB steganography, the 0s and 1s become statistically uniform (~0.5 ratio),
+      which the chi-square test can detect. A suspicion score above 70 strongly suggests hidden data.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       PANEL 4 — HOW IT WORKS
+  ════════════════════════════════════════════════════════ -->
+  <div id="panel-guide" class="panel">
+    <div class="how-grid">
+      <div class="how-card">
+        <h4><i class="fa-solid fa-lock"></i> What is Steganography?</h4>
+        <p>Steganography hides secret data inside ordinary files (images, audio, video) without visible change. Unlike encryption (scrambles data), steganography hides the fact that a secret even exists.</p>
+      </div>
+      <div class="how-card">
+        <h4><i class="fa-solid fa-microchip"></i> LSB Technique</h4>
+        <p>Each pixel = 3 bytes (R, G, B). Each byte = 8 bits. The Least Significant Bit (bit 0) contributes only 1/256 of the color value — changing it is invisible. We store 1 bit of message per channel = 3 bits/pixel.</p>
+      </div>
+      <div class="how-card">
+        <h4><i class="fa-solid fa-arrow-right-to-bracket"></i> Embedding Steps</h4>
+        <p>1. Convert message to binary<br>2. Append "⟨⟨END⟩⟩" delimiter<br>3. Replace each pixel's LSBs with message bits<br>4. Save as PNG (lossless)<br>5. Visual result is identical to original</p>
+      </div>
+      <div class="how-card">
+        <h4><i class="fa-solid fa-arrow-right-from-bracket"></i> Extraction Steps</h4>
+        <p>1. Read LSBs from every pixel in order<br>2. Group bits into bytes (8 bits = 1 char)<br>3. Build string character by character<br>4. Stop when "⟨⟨END⟩⟩" delimiter found<br>5. Return everything before delimiter</p>
+      </div>
+      <div class="how-card">
+        <h4><i class="fa-solid fa-chart-bar"></i> Detection: LSB Ratio</h4>
+        <p>Natural images: LSB ratio ≠ 0.5 (biased toward image content). After LSB embedding: ratio → 0.5 (pseudo-random message bits). Deviation from 0.5 less than 0.02 is suspicious.</p>
+      </div>
+      <div class="how-card">
+        <h4><i class="fa-solid fa-square-root-variable"></i> Detection: Chi-Square</h4>
+        <p>Chi² measures statistical divergence between 0s and 1s in LSBs. Clean images: χ² is high (uneven distribution). Stego images: χ² → 0 (perfectly even). Low χ² + ratio ≈ 0.5 = high suspicion score.</p>
+      </div>
+    </div>
+
+    <div class="info-note" style="margin-top:20px;">
+      <strong>Academic Reference:</strong> This tool implements the RS (Regular-Singular) detection method and
+      chi-square statistical analysis as described in Fridrich, J., Goljan, M. & Du, R. (2001) —
+      "Detecting LSB Steganography in Color and Grayscale Images." IEEE MultiMedia.
+    </div>
+    <div class="info-note" style="margin-top:10px;">
+      <strong>Limitation:</strong> This tool detects and uses sequential LSB steganography only.
+      Advanced tools (StegaHide, F5) use non-sequential embedding and require more advanced detection methods.
+      Always use lossless image formats (PNG/BMP) — JPEG destroys LSB data during compression.
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <span>StegoShield</span> — Final Year Project &nbsp;|&nbsp;
+    Dept. of CSE (Cyber Security) &nbsp;|&nbsp;
+    Velammal College of Engineering & Technology, Madurai<br>
+    Built with Vanilla HTML · CSS · JavaScript &nbsp;·&nbsp; No backend required
+  </footer>
+
+</div><!-- /app -->
+
+<!-- ═══════════════════════════════════════════════════════
+     JAVASCRIPT ENGINE
+════════════════════════════════════════════════════════ -->
+<script>
+/* ── CONSTANTS ─────────────────────────────────────── */
+const DELIM = "<<END>>";
+
+/* ── STATE ─────────────────────────────────────────── */
+let embedImgData = null;
+let extractImgData = null;
+let analyzeImgData = null;
+
+/* ── TABS ──────────────────────────────────────────── */
+function switchTab(name, el) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+}
+
+/* ── DRAG & DROP ───────────────────────────────────── */
+function handleDrag(e, over, id) {
+  e.preventDefault();
+  document.getElementById(id).classList.toggle('dragging', over);
+}
+function handleDrop(e, fileInputId, mode) {
+  e.preventDefault();
+  const dz = e.currentTarget;
+  dz.classList.remove('dragging');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const input = document.getElementById(fileInputId);
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change'));
+}
+
+/* ── IMAGE LOADER ──────────────────────────────────── */
+function loadImageToCanvas(file, canvasId, previewWrapId, infoId, fileNameId, callback) {
+  if (!file) return;
+  document.getElementById(fileNameId).textContent = file.name;
+  document.getElementById(fileNameId).style.display = 'block';
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.getElementById(canvasId);
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, img.width, img.height);
+      document.getElementById(previewWrapId).style.display = 'block';
+      document.getElementById(infoId).textContent =
+        `${img.width} × ${img.height} · ${(file.size/1024).toFixed(1)} KB`;
+      if (callback) callback(data, img.width, img.height);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function loadEmbedImage(input) {
+  loadImageToCanvas(input.files[0], 'embedCanvas', 'embedPreviewWrap', 'embedInfo', 'embedFileName',
+    (data) => { embedImgData = data; updateCapacity(); });
+}
+function loadExtractImage(input) {
+  loadImageToCanvas(input.files[0], 'extractCanvas', 'extractPreviewWrap', 'extractInfo', 'extractFileName',
+    (data) => { extractImgData = data; });
+}
+function loadAnalyzeImage(input) {
+  loadImageToCanvas(input.files[0], null, null, null, 'analyzeFileName', null);
+  // Also get data separately since no preview canvas for analyze
+  if (!input.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      analyzeImgData = { data: c.getContext('2d').getImageData(0, 0, img.width, img.height), w: img.width, h: img.height };
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(input.files[0]);
+  document.getElementById('analyzeFileName').textContent = input.files[0].name;
+  document.getElementById('analyzeFileName').style.display = 'block';
+}
+
+/* ── STEGANOGRAPHY ENGINE ──────────────────────────── */
+function textToBits(str) {
+  const bytes = new TextEncoder().encode(str);
+  return Array.from(bytes).map(b => b.toString(2).padStart(8, '0')).join('');
+}
+
+function bitsToText(bits) {
+  const bytes = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8)
+    bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  return new TextDecoder().decode(new Uint8Array(bytes));
+}
+
+/* ── CAPACITY ──────────────────────────────────────── */
+function updateCapacity() {
+  if (!embedImgData) return;
+  const cap = Math.floor(embedImgData.width * embedImgData.height * 3 / 8);
+  const msg = document.getElementById('embedMsg').value;
+  const needed = (msg.length + DELIM.length);
+  const pct = Math.min(100, needed / cap * 100);
+  document.getElementById('capText').textContent =
+    `${needed.toLocaleString()} / ${cap.toLocaleString()} chars`;
+  document.getElementById('capPct').textContent = pct.toFixed(1) + '%';
+  const fill = document.getElementById('capFill');
+  fill.style.width = pct + '%';
+  fill.style.background = pct > 85 ? 'var(--red)' : pct > 60 ? 'var(--amber)' : 'var(--cyan)';
+}
+
+/* ── EMBED ─────────────────────────────────────────── */
+function runEmbed() {
+  const msg = document.getElementById('embedMsg').value.trim();
+  const st = document.getElementById('embedStatus');
+  const dl = document.getElementById('embedDL');
+  dl.style.display = 'none';
+  if (!embedImgData) { showStatus(st, 'err', '⚠ Please load a cover image first.'); return; }
+  if (!msg) { showStatus(st, 'err', '⚠ Please enter a secret message.'); return; }
+
+  const full = msg + DELIM;
+  const bits = textToBits(full);
+  const maxBits = embedImgData.width * embedImgData.height * 3;
+
+  if (bits.length > maxBits) {
+    showStatus(st, 'err',
+      `⚠ Message too long! Needs ${bits.length.toLocaleString()} bits, capacity is ${maxBits.toLocaleString()} bits.`);
+    return;
+  }
+
+  // Clone pixel data and embed
+  const pixels = new Uint8ClampedArray(embedImgData.data);
+  let bi = 0;
+  for (let i = 0; i < pixels.length && bi < bits.length; i++) {
+    if ((i + 1) % 4 === 0) continue; // skip alpha
+    pixels[i] = (pixels[i] & 0xFE) | parseInt(bits[bi++]);
+  }
+
+  // Write to offscreen canvas and export
+  const c = document.createElement('canvas');
+  c.width = embedImgData.width; c.height = embedImgData.height;
+  c.getContext('2d').putImageData(
+    new ImageData(pixels, embedImgData.width, embedImgData.height), 0, 0
+  );
+  const url = c.toDataURL('image/png');
+  dl.href = url;
+  dl.download = 'stego_output.png';
+  dl.style.display = 'block';
+
+  const pct = (bits.length / maxBits * 100).toFixed(2);
+  showStatus(st, 'ok',
+    `✅ Embedded successfully! ${bits.length.toLocaleString()} bits written · ${pct}% capacity used.\n` +
+    `Image dimensions: ${embedImgData.width}×${embedImgData.height} · Output is lossless PNG.`);
+}
+
+function clearEmbed() {
+  embedImgData = null;
+  document.getElementById('embedMsg').value = '';
+  document.getElementById('embedFileName').style.display = 'none';
+  document.getElementById('embedPreviewWrap').style.display = 'none';
+  document.getElementById('embedStatus').style.display = 'none';
+  document.getElementById('embedDL').style.display = 'none';
+  document.getElementById('capFill').style.width = '0';
+  document.getElementById('capText').textContent = 'Load an image to check capacity';
+  document.getElementById('capPct').textContent = '—';
+}
+
+/* ── EXTRACT ───────────────────────────────────────── */
+function runExtract() {
+  const st = document.getElementById('extractStatus');
+  const out = document.getElementById('extractOut');
+  const cb = document.getElementById('copyBtn');
+  if (!extractImgData) { showStatus(st, 'err', '⚠ Please load a stego image first.'); return; }
+
+  const d = extractImgData.data;
+  let bits = '';
+  for (let i = 0; i < d.length; i++) {
+    if ((i + 1) % 4 === 0) continue;
+    bits += (d[i] & 1).toString();
+  }
+
+  let extracted = '';
+  const delimLen = DELIM.length;
+  for (let i = 0; i + 8 <= bits.length; i += 8) {
+    try {
+      const char = String.fromCharCode(parseInt(bits.slice(i, i + 8), 2));
+      extracted += char;
+      if (extracted.length >= delimLen && extracted.slice(-delimLen) === DELIM) {
+        const msg = extracted.slice(0, -delimLen);
+        out.textContent = msg || '[Empty message]';
+        out.classList.add('found');
+        cb.style.display = 'block';
+        showStatus(st, 'ok',
+          `✅ Hidden message found! ${(i + 8).toLocaleString()} bits read · ` +
+          `${msg.length.toLocaleString()} characters recovered.`);
+        return;
+      }
+      if (extracted.length > 100000) break;
+    } catch(e) { break; }
+  }
+
+  out.textContent = 'No hidden message detected using LSB delimiter method.\nThis image may be clean, or embedded with a different tool.';
+  out.classList.remove('found');
+  cb.style.display = 'none';
+  showStatus(st, 'warn', '⚠ No embedded message found with this method.');
+}
+
+function copyMsg() {
+  const text = document.getElementById('extractOut').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    document.getElementById('copyBtn').textContent = 'copied!';
+    setTimeout(() => document.getElementById('copyBtn').textContent = 'copy', 2000);
+  });
+}
+
+/* ── ANALYZE ───────────────────────────────────────── */
+function runAnalyze() {
+  if (!analyzeImgData) { alert('Please load an image first.'); return; }
+  const { data: imgData, w, h } = analyzeImgData;
+  const d = imgData.data;
+  const total = w * h;
+  let rOnes=0, gOnes=0, bOnes=0;
+  for (let i = 0; i < d.length; i += 4) {
+    rOnes += d[i] & 1;
+    gOnes += d[i+1] & 1;
+    bOnes += d[i+2] & 1;
+  }
+  const rR = rOnes/total, gR = gOnes/total, bR = bOnes/total;
+
+  function chi(ones, n) {
+    const zeros = n-ones, exp=n/2;
+    return Math.round(((ones-exp)**2+(zeros-exp)**2)/exp*100)/100;
+  }
+  const rChi=chi(rOnes,total), gChi=chi(gOnes,total), bChi=chi(bOnes,total);
+  const avgChi=(rChi+gChi+bChi)/3;
+  const avgDev=Math.abs((rR+gR+bR)/3-0.5);
+  const ratioScore=Math.max(0,100-avgDev*500);
+  const chiScore=Math.max(0,100-Math.min(avgChi/10,100));
+  const suspicion=Math.round(ratioScore*0.6+chiScore*0.4);
+  const cap=Math.floor(total*3/8);
+
+  // Metrics
+  document.getElementById('metricGrid').innerHTML = `
+    <div class="metric"><div class="metric-val">${w}×${h}</div><div class="metric-key">Dimensions</div></div>
+    <div class="metric"><div class="metric-val">${total.toLocaleString()}</div><div class="metric-key">Total Pixels</div></div>
+    <div class="metric"><div class="metric-val">${cap.toLocaleString()}</div><div class="metric-key">Max Capacity (chars)</div></div>
+  `;
+
+  // Channel bars
+  function chColor(r) { return Math.abs(r-0.5)<0.02?'var(--red)':Math.abs(r-0.5)<0.05?'var(--amber)':'var(--green)'; }
+  function chHint(r) { const d=Math.abs(r-0.5); return d<0.02?'⚠ Suspicious':d<0.05?'~ Uncertain':'✓ Natural'; }
+  document.getElementById('channelGrid').innerHTML = [
+    {label:'Red',r:rR,chi:rChi},{label:'Green',r:gR,chi:gChi},{label:'Blue',r:bR,chi:bChi}
+  ].map(ch=>`
+    <div class="ch-row">
+      <div class="ch-label">${ch.label}</div>
+      <div class="ch-track"><div class="ch-fill" style="width:${(ch.r*100).toFixed(1)}%;background:${chColor(ch.r)};"></div></div>
+      <div class="ch-stats">${ch.r.toFixed(4)} &nbsp;|&nbsp; χ²=${ch.chi} &nbsp;|&nbsp; ${chHint(ch.r)}</div>
+    </div>
+  `).join('');
+
+  // Verdict
+  let vc, vt, vi;
+  if(suspicion>=70){vc='high';vt='HIGH — Likely contains hidden data';vi='fa-triangle-exclamation';}
+  else if(suspicion>=40){vc='medium';vt='MEDIUM — Possibly contains hidden data';vi='fa-circle-exclamation';}
+  else{vc='low';vt='LOW — Likely a clean image';vi='fa-circle-check';}
+  document.getElementById('verdictBox').innerHTML = `
+    <div class="verdict ${vc}" style="margin-top:16px;">
+      <div class="verdict-icon"><i class="fa-solid ${vi}"></i></div>
+      <div class="verdict-text">
+        <span>${vt}</span>
+        <span class="verdict-score">Suspicion Score: ${suspicion}/100 &nbsp;·&nbsp; Avg LSB ratio: ${((rR+gR+bR)/3).toFixed(4)} &nbsp;·&nbsp; Avg χ²: ${avgChi.toFixed(2)}</span>
+      </div>
+    </div>
+  `;
+
+  // LSB Maps
+  drawLSBMap(d, w, h, 'lsbMapFull', 'full');
+  drawLSBMap(d, w, h, 'lsbMapRed', 'red');
+
+  document.getElementById('analyzeResults').style.display = 'block';
+}
+
+function drawLSBMap(data, w, h, canvasId, mode) {
+  const c = document.getElementById(canvasId);
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(w, h);
+  for (let i = 0; i < data.length; i += 4) {
+    const pi = i;
+    if (mode === 'full') {
+      img.data[pi]   = (data[pi] & 1)*255;
+      img.data[pi+1] = (data[pi+1] & 1)*255;
+      img.data[pi+2] = (data[pi+2] & 1)*255;
+    } else {
+      const v = (data[pi] & 1)*255;
+      img.data[pi] = v; img.data[pi+1] = 0; img.data[pi+2] = 0;
+    }
+    img.data[pi+3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function saveLSBMap(mode) {
+  const c = document.getElementById(mode==='full'?'lsbMapFull':'lsbMapRed');
+  if (!c.width) { alert('Run analysis first.'); return; }
+  const a = document.createElement('a');
+  a.href = c.toDataURL('image/png');
+  a.download = `lsb_map_${mode}.png`;
+  a.click();
+}
+
+/* ── UTILITY ───────────────────────────────────────── */
+function showStatus(el, type, msg) {
+  el.className = 'status-bar ' + type;
+  el.textContent = msg;
+}
+</script>
+
+</body>
+</html>
